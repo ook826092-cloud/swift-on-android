@@ -67,7 +67,8 @@ jobs:
           echo "运行库根目录: $LIB_ROOT"
           ls -1 "$LIB_ROOT" || true
 
-          AARCH_DIR=$(find "$LIB_ROOT" -maxdepth 1 -type d \( -name '*aarch64*' -o -name '*arm64*' \) | head -n 1 || true)
+          # 注意别拿成 swift_static-aarch64（那是 .a 静态库），要的是 swift-aarch64（.so 动态库）
+          AARCH_DIR=$(find "$LIB_ROOT" -maxdepth 1 -type d -name 'swift-aarch64' | head -n 1 || true)
           if [ -z "$AARCH_DIR" ]; then
             echo "!! 没找到 aarch64 的 Swift 运行时目录"
             exit 1

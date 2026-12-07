@@ -74,9 +74,20 @@ jobs:
             exit 1
           fi
           echo "aarch64 运行时目录: $AARCH_DIR"
-          ls -lh "$AARCH_DIR"
+          # 这些 .so 散在 android/ dispatch/ 这些子目录里，不是平铺的，递归找出来
+          SO_LIST=$(find "$AARCH_DIR" -name '*.so' -type f | sort)
+          echo "---- 找到这些运行时库 ----"
+          echo "$SO_LIST" | xargs -r ls -lh
 
-          cp -v "$AARCH_DIR"/*.so "$DEST"/
+          if [ -z "$SO_LIST" ]; then
+            echo "!! swift-aarch64 里一个 .so 都没找到"
+            exit 1
+          fi
+
+          echo "$SO_LIST" | while read -r so; do
+            cp -v "$so" "$DEST"/
+          done
+
           echo "---- jniLibs 最终内容 ----"
           ls -lh "$DEST"
 

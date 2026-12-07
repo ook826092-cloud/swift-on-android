@@ -47,11 +47,17 @@ fun CalculatorScreen() {
     var pendingOp by remember { mutableStateOf<Int?>(null) }
     var justEvaluated by remember { mutableStateOf(false) }
 
-    // 加载 Swift 库、读版本号。失败就返回 null，界面降级显示。
-    val engineVersion = remember { runCatching { NativeCalc.engineVersion() }.getOrNull() }
+    // 加载 Swift 库、读版本号。失败就把原因原样贴出来，别让人瞎猜。
+    val engineResult = remember { runCatching { NativeCalc.engineVersion() } }
+    val engineVersion = engineResult.getOrNull()
+    val engineError = engineResult.exceptionOrNull()
 
     val statusText = when (engineVersion) {
-        null -> "Swift 引擎没加载起来 · 检查 libSwiftCalcCore.so 是否打进了 arm64-v8a"
+        null -> buildString {
+            append("Swift 引擎没加载起来")
+            val detail = engineError?.let { "${it::class.simpleName}: ${it.message.orEmpty()}" }
+            if (!detail.isNullOrBlank()) append("\n").append(detail.take(180))
+        }
         else -> "起于 Swift ${engineVersion / 100}.${engineVersion % 100} 引擎" +
             " · JNI 直连 · 四则运算全部在 Swift 里算"
     }

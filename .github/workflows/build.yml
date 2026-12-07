@@ -53,22 +53,64 @@ jobs:
           echo "---- 产物 ----"
           ls -lh swift/.build/aarch64-unknown-linux-android28/release/
 
-      - name: 把 .so 放进 jniLibs
+      # 关键：--static-swift-stdlib 对 dynamic library 产物是不生效的，
+      # libSwiftCalcCore.so 仍然 NEEDED libswiftCore.so 等几个运行时库。
+      # 手机上没有这些库，loadLibrary 会直接失败，所以必须从 SDK 里拷一份 aarch64 的进 APK。
+      - name: 把 Swift 库和运行时一起放进 jniLibs
         run: |
           set -eux
-          mkdir -p android/app/src/main/jniLibs/arm64-v8a
-          cp swift/.build/aarch64-unknown-linux-android28/release/libSwiftCalcCore.so \
-             android/app/src/main/jniLibs/arm64-v8a/libSwiftCalcCore.so
-          ls -lh android/app/src/main/jniLibs/arm64-v8a/
+          DEST=android/app/src/main/jniLibs/arm64-v8a
+          mkdir -p "$DEST"
+          cp swift/.build/aarch64-unknown-linux-android28/release/libSwiftCalcCore.so "$DEST/"
 
-      # 这一步是硬证据：.so 里必须能看到那两个 JNI 导出符号
+          LIB_ROOT=$(dirname "$SWIFT_ARTIFACTBUNDLE_RESOURCES_ROOT_PATH")
+          echo "运行库根目录: $LIB_ROOT"
+          ls -1 "$LIB_ROOT" || true
+
+          AARCH_DIR=$(find "$LIB_ROOT" -maxdepth 1 -type d \( -name '*aarch64*' -o -name '*arm64*' \) | head -n 1 || true)
+          if [ -z "$AARCH_DIR" ]; then
+            echo "!! 没找到 aarch64 的 Swift 运行时目录"
+            exit 1
+          fi
+          echo "aarch64 运行时目录: $AARCH_DIR"
+          ls -lh "$AARCH_DIR"
+
+          cp -v "$AARCH_DIR"/*.so "$DEST"/
+          echo "---- jniLibs 最终内容 ----"
+          ls -lh "$DEST"
+
+      # 硬证据 1：ELF 头必须写着 AArch64，JNI 符号必须导出
       - name: 验证 .so 里的 JNI 符号
         run: |
           set -eux
-          readelf -h android/app/src/main/jniLibs/arm64-v8a/libSwiftCalcCore.so | grep -E 'Class|Machine'
+          DEST=android/app/src/main/jniLibs/arm64-v8a
+          readelf -h "$DEST/libSwiftCalcCore.so" | grep -E 'Class|Machine'
           echo "---- 导出的 JNI 符号 ----"
-          readelf -sW --dyn-syms android/app/src/main/jniLibs/arm64-v8a/libSwiftCalcCore.so \
+          readelf -sW --dyn-syms "$DEST/libSwiftCalcCore.so" \
             | grep -E 'NativeCalc_(evaluate|engineVersion)' || (echo "!! 没找到 JNI 符号" && exit 1)
+
+      # 硬证据 2：NEEDED 里每个库都得在 jniLibs 里躺好，否则手机上照样崩
+      - name: 检查动态依赖是否齐全
+        run: |
+          set -eux
+          DEST=android/app/src/main/jniLibs/arm64-v8a
+          MISSING=0
+          for f in "$DEST"/*.so; do
+            for lib in $(readelf -d "$f" 2>/dev/null | awk '/NEEDED/{gsub(/[\[\]]/,"",$5); print $5}'); do
+              case "$lib" in
+                libc.so|libm.so|libdl.so|liblog.so|libz.so|libandroid.so|libstdc++.so|libc++_shared.so) continue;;
+              esac
+              if [ ! -f "$DEST/$lib" ]; then
+                echo "缺失依赖: $lib  (被 $(basename "$f") 需要)"
+                MISSING=1
+              fi
+            done
+          done
+          if [ "$MISSING" -ne 0 ]; then
+            echo "!! 有依赖没打进 APK"
+            exit 1
+          fi
+          echo "所有动态依赖都能在 jniLibs 里找到"
 
       - name: 装 JDK 17
         uses: actions/setup-java@v4

@@ -1,0 +1,17 @@
+# Swift 编译产物
+.build/
+.swiftpm/
+
+# Gradle
+.gradle/
+android/build/
+android/app/build/
+android/local.properties
+
+# CI 生成的 .so，不进版本库（由 GitHub Actions 现编现拷）
+android/app/src/main/jniLibs/**
+
+# IDE
+.idea/
+*.iml
+.DS_Store

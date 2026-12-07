@@ -12,12 +12,7 @@ let package = Package(
         )
     ],
     targets: [
-        .target(
-            name: "SwiftCalcCore",
-            swiftSettings: [
-                .unsafeFlags(["-Onone"], .when(configuration: .debug))
-            ]
-        ),
+        .target(name: "SwiftCalcCore"),
         .testTarget(
             name: "SwiftCalcCoreTests",
             dependencies: ["SwiftCalcCore"]

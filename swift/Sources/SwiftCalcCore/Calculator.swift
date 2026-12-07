@@ -1,4 +1,6 @@
-import Foundation
+// 注意：这里刻意不 import Foundation。
+// 安卓上 Foundation 是以动态库形式提供的，静态链接会找不到 libCoreFoundation，
+// 而这个算术核心只需要 Swift 标准库，没必要把 Foundation 拖进来。
 
 /// 算术核心，纯 Swift 实现。
 ///

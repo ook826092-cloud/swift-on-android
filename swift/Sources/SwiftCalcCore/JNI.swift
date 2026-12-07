@@ -1,4 +1,4 @@
-import Foundation
+// 同样不 import Foundation：JNI 这层只用到指针和整型，标准库足够。
 
 // MARK: - JNI 导出层
 //

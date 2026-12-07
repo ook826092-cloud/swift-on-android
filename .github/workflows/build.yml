@@ -12,7 +12,8 @@ permissions:
 jobs:
   build:
     name: Swift 交叉编译 + Compose 打包
-    runs-on: ubuntu-latest
+    # 必须钉在 24.04：swift.org 只给 ubuntu24.04 出工具链，ubuntu-latest 已经滚到 26.04，下载会 404
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
 
     steps:

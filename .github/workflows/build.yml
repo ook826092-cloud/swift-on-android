@@ -31,18 +31,21 @@ jobs:
           build-tests: false
           run-tests: false
 
+      # 注意：这个 action 的 swift-install 输出是空的（内部 output 没接上），
+      # 但它会把 SWIFT_INSTALLATION 写进 GITHUB_ENV，直接用这个环境变量
       - name: 打印环境信息（排错用）
         run: |
           set -x
-          ${{ steps.toolchain.outputs.swift-install }}/bin/swift --version
-          ${{ steps.toolchain.outputs.swift-install }}/bin/swift sdk list || true
+          echo "SWIFT_INSTALLATION=$SWIFT_INSTALLATION"
+          "$SWIFT_INSTALLATION/bin/swift" --version
+          "$SWIFT_INSTALLATION/bin/swift" sdk list || true
           echo "ANDROID_NDK_HOME=$ANDROID_NDK_HOME"
 
       # 核心步骤：把 Swift 源码交叉编译成 aarch64 安卓能加载的 .so
       - name: 交叉编译 Swift 核心库（aarch64）
         run: |
           set -eux
-          ${{ steps.toolchain.outputs.swift-install }}/bin/swift build \
+          "$SWIFT_INSTALLATION/bin/swift" build \
             --package-path swift \
             --swift-sdk aarch64-unknown-linux-android28 \
             -c release \
